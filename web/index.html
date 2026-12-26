@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOCO 설정 기록 도우미</title>
+<style>
+  :root {
+    --bg: #F2F4F1;
+    --surface: #FFFFFF;
+    --ink: #1E2421;
+    --muted: #66706B;
+    --line: #D9DDD7;
+    --accent: #2C47C9;
+    --accent-ink: #FFFFFF;
+    --mark: #D99A12;
+    --mark-soft: #FBF0D4;
+    --danger: #B3261E;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --radius-s: 6px;
+    --radius-m: 10px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151918;
+      --surface: #1E2321;
+      --ink: #E7EBE8;
+      --muted: #98A19C;
+      --line: #333A37;
+      --accent: #8CA0FF;
+      --accent-ink: #10152E;
+      --mark: #F0B84A;
+      --mark-soft: #3A3120;
+      --danger: #FF8A80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;          /* 한국어 낱말이 중간에서 끊기지 않게 */
+    overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  /* ── 위쪽 막대 ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  header .scope { color: var(--muted); font-size: 13px; }
+  .mode {
+    margin-left: auto;
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    padding: 3px;
+  }
+  .mode button {
+    border: 0;
+    background: transparent;
+    border-radius: 7px;
+    padding: 5px 14px;
+    text-align: left;
+    cursor: pointer;
+    line-height: 1.25;
+  }
+  .mode button b { display: block; font-size: 14px; }
+  .mode button span { font-size: 11.5px; color: var(--muted); }
+  .mode button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .mode button[aria-pressed="true"] span { color: inherit; opacity: 0.75; }
+
+  /* ── 질문 ── */
+  .ask {
+    padding: 20px 28px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ask form { display: flex; gap: 10px; max-width: 1100px; }
+  .ask input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    font-size: 16px;
+  }
+  .ask input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .ask button[type="submit"] {
+    border: 0;
+    border-radius: var(--radius-m);
+    padding: 0 22px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ask button[disabled] { opacity: 0.55; cursor: progress; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; max-width: 1100px; }
+  .examples button {
+    border: 1px solid var(--line);
+    background: transparent;
+    border-radius: 999px;
+    padding: 3px 11px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .examples button:hover { color: var(--ink); border-color: var(--muted); }
+
+  /* ── 본문 두 칸 ── */
+  main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .work { overflow-y: auto; padding: 26px 28px 40px; }
+  .evidence { overflow-y: auto; padding: 26px 28px 40px; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 55%, var(--bg)); }
+
+  .empty { color: var(--muted); max-width: 46ch; }
+  .shared-note { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .login { max-width: 360px; }
+  .login h2 { font-size: 20px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .login p { color: var(--muted); margin: 0 0 16px; }
+  .login form { display: flex; gap: 8px; }
+  .login input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+  .login button { border: 0; border-radius: var(--radius-m); padding: 0 18px; background: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+  .login .msg { color: var(--danger); font-size: 13.5px; min-height: 1.4em; margin-top: 8px; }
+  body.locked .ask, body.locked .mode, body.locked .evidence { display: none; }
+  body.locked main { grid-template-columns: 1fr; }
+  .left { margin-left: 12px; font-size: 12.5px; color: var(--muted); }
+  .logout { border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; cursor: pointer; padding: 0; margin-left: 10px; }
+  .empty p { margin: 0 0 10px; }
+  .empty strong { color: var(--ink); font-weight: 600; }
+
+  .question { font-size: 22px; line-height: 1.4; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 22px; max-width: 34ch; }
+
+  /* 라우팅 공정처럼 번호가 붙는 진행 기록 — 이 화면의 중심 */
+  .trace { list-style: none; margin: 0 0 26px; padding: 0; position: relative; }
+  .trace::before { content: ""; position: absolute; left: 21px; top: 10px; bottom: 10px; width: 2px; background: var(--line); }
+  .op { display: grid; grid-template-columns: 44px 1fr; gap: 14px; padding: 6px 0; position: relative; }
+  .op .no {
+    font: 600 12px/1 var(--mono);
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-s);
+    padding: 5px 0;
+    text-align: center;
+    height: fit-content;
+    position: relative;
+  }
+  .op.done .no { color: var(--ink); border-color: var(--ink); }
+  .op.final .no { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .op.error .no { color: var(--danger); border-color: var(--danger); }
+  .op.pending .no { color: var(--accent); border-color: var(--accent); }
+  .op .what { font-weight: 600; }
+  .op .input { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 6px; margin-left: 6px; font-weight: 400; }
+  .op .result { color: var(--muted); font-size: 13.5px; }
+  .op.pending .what::after { content: "…"; animation: blink 1.2s steps(3, end) infinite; display: inline-block; overflow: hidden; vertical-align: bottom; width: 1.2em; }
+  @keyframes blink { from { width: 0; } to { width: 1.2em; } }
+
+  .ref {
+    font: 600 12px/1 var(--mono);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: var(--radius-s);
+    padding: 3px 6px;
+    margin: 0 2px;
+    cursor: pointer;
+    color: var(--ink);
+    vertical-align: 1px;
+  }
+  .ref:hover, .ref.on { border-color: var(--mark); background: var(--mark-soft); }
+
+  .answer { font-size: 16px; line-height: 1.75; max-width: 62ch; }
+  .answer p { margin: 0 0 12px; }
+  .answer ul { margin: 0 0 12px; padding-left: 1.2em; }
+  .answer .unknown { color: var(--muted); }
+
+  .stats { display: flex; gap: 22px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); max-width: 62ch; }
+  .stats div { display: flex; flex-direction: column; }
+  .stats dt { font-size: 12px; color: var(--muted); }
+  .stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .error-box { border-left: 3px solid var(--danger); padding: 10px 14px; background: var(--surface); color: var(--danger); max-width: 62ch; border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+
+  /* ── 근거 ── */
+  .evidence h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 14px; }
+  .evidence .hint { color: var(--muted); font-size: 13.5px; max-width: 40ch; }
+  .sec { border-left: 3px solid var(--line); padding: 2px 0 2px 16px; margin: 0 0 26px; }
+  .sec.cited { border-left-color: var(--mark); }
+  .sec.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: var(--mark-soft); } to { background: transparent; } }
+  .sec header { all: unset; display: block; margin-bottom: 8px; }
+  .sec .tab { font: 600 12px/1 var(--mono); color: var(--muted); }
+  .sec .parent { font-size: 12.5px; color: var(--muted); }
+  .sec h3 { margin: 2px 0 0; font-size: 15px; line-height: 1.4; }
+  .sec .body { font-size: 13.5px; line-height: 1.6; overflow-x: auto; }
+  .sec .body p { margin: 0 0 8px; }
+  .sec table { border-collapse: collapse; margin: 6px 0 10px; font-size: 12.5px; min-width: 100%; }
+  .sec th, .sec td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; overflow-wrap: normal; }
+  .sec td:first-child { white-space: nowrap; }
+  .sec th { background: var(--bg); font-weight: 600; white-space: nowrap; }
+  .sec .toggle { border: 0; background: none; color: var(--accent); padding: 0; cursor: pointer; font-size: 13px; }
+  .sec.collapsed .body { max-height: 7.5em; overflow: hidden; mask-image: linear-gradient(#000 55%, transparent); }
+  .others { margin-top: 8px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .evidence { border-left: 0; border-top: 1px solid var(--line); }
+    header { flex-wrap: wrap; }
+    .mode { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>KOCO 설정 기록 도우미</h1>
+  <span class="scope" id="scope">캡스톤 SAP PP 설정 기록</span>
+  <div class="mode" role="group" aria-label="찾는 방식">
+    <button type="button" data-mode="agent" aria-pressed="true"><b>Agent</b><span>여러 번 찾아 봄</span></button>
+    <button type="button" data-mode="rag" aria-pressed="false"><b>RAG</b><span>한 번 찾고 답함</span></button>
+  </div>
+</header>
+
+<section class="ask">
+  <form id="form">
+    <input id="q" name="q" autocomplete="off" placeholder="예: SF002의 안전재고는 얼마에서 얼마로 바꿨나요?" aria-label="질문">
+    <button type="submit" id="go">묻기</button>
+  </form>
+  <div class="examples" id="examples" aria-label="예시 질문"></div>
+</section>
+
+<main>
+  <section class="work" id="work" aria-live="polite">
+    <div class="empty">
+      <p>캡스톤에서 정리한 생산(PP) 설정 기록을 찾아서 답합니다. 기록에 없는 내용은 모른다고 답합니다.</p>
+      <p><strong>Agent</strong>는 Claude가 검색어를 바꿔 가며 여러 번 찾고, <strong>RAG</strong>는 비슷한 조각 3개를 한 번 찾아 바로 답합니다. 같은 질문을 두 방식으로 물어 보면 차이가 보입니다.</p>
+    </div>
+  </section>
+  <aside class="evidence" id="evidence" aria-label="근거">
+    <h2>근거</h2>
+    <p class="hint">답에 쓰인 기록이 여기에 펼쳐집니다. 답 안의 번호를 누르면 그 절로 갑니다.</p>
+  </aside>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const state = { mode: "agent", running: false, sections: new Map() };
+
+const TOOL_LABEL = {
+  search_sections: "비슷한 절 찾기",
+  find_keyword: "낱말 그대로 찾기",
+  read_section: "절 읽기",
+  rag_search: "비슷한 조각 3개 찾기",
+};
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function inline(s) {
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function refButtons(html) {
+  // [#12] 또는 [#3, #7] → 누를 수 있는 번호
+  return html.replace(/\[((?:\s*,?\s*#\d+)+)\s*\]/g, (_, g) =>
+    g.match(/#\d+/g).map(t => `<button type="button" class="ref" data-id="${t.slice(1)}">${t}</button>`).join(""));
+}
+
+const HEADING = /^\s*#{3,6} /;                    // 제목 줄 (앞에 공백이 있어도)
+const BLOCK_START = /^\s*(\||[-*] |#{3,6} )/;     // 표·목록·제목이 시작되는 줄
+
+function renderMarkdown(text, { refs = false } = {}) {
+  const lines = String(text).split("\n");
+  let html = "", i = 0;
+  const wrap = s => refs ? refButtons(inline(s)) : inline(s);
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^\s*\|/.test(line)) {                       // 표
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      const isSep = r => /^[\s|:-]+$/.test(r) && r.includes("-");
+      let head = null, body = rows;
+      if (rows.length > 1 && isSep(rows[1])) { head = cells(rows[0]); body = rows.slice(2); }
+      body = body.filter(r => !isSep(r)).map(cells);
+      // 스크린샷 파일명을 지우고 나면 비는 열은 빼고 그린다
+      const width = Math.max(head ? head.length : 0, ...body.map(r => r.length));
+      const keep = [...Array(width).keys()].filter(j => body.some(r => (r[j] || "").replace(/[·\s—-]/g, "")));
+      html += "<table>" + (head ? "<thead><tr>" + keep.map(j => `<th>${wrap(head[j] || "")}</th>`).join("") + "</tr></thead>" : "") +
+        "<tbody>" + body.map(r => "<tr>" + keep.map(j => `<td>${wrap(r[j] || "")}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+      continue;
+    }
+    if (/^\s*[-*] /.test(line)) {                    // 목록
+      html += "<ul>";
+      while (i < lines.length && /^\s*[-*] /.test(lines[i])) html += `<li>${wrap(lines[i++].replace(/^\s*[-*] /, ""))}</li>`;
+      html += "</ul>";
+      continue;
+    }
+    if (HEADING.test(line)) { html += `<p><strong>${wrap(line.replace(HEADING, ""))}</strong></p>`; i++; continue; }
+    if (!line.trim()) { i++; continue; }
+    const para = [lines[i++]];                     // 첫 줄은 반드시 가져간다(같은 줄에서 멈추지 않게)
+    while (i < lines.length && lines[i].trim() && !BLOCK_START.test(lines[i])) para.push(lines[i++]);
+    html += `<p>${wrap(para.join(" "))}</p>`;
+  }
+  return html;
+}
+
+function opNo(n) { return String(n * 10).padStart(4, "0"); }
+
+function stepRow(n, step) {
+  const li = document.createElement("li");
+  li.className = "op " + (step.error ? "error" : "done");
+  const input = step.tool === "read_section" ? `#${step.input.section_id}` : Object.values(step.input || {}).join(" ");
+  const ids = [...(step.summary || "").matchAll(/#(\d+)/g)].map(m => m[1]);
+  const text = (step.summary || "").replace(/#\d+(,\s*)?/g, "").replace(/[:,]\s*$/, "").trim();
+  const showInput = step.tool !== "rag_search";
+  li.innerHTML = `<span class="no">${opNo(n)}</span><div>
+      <div class="what">${esc(TOOL_LABEL[step.tool] || step.tool)}${showInput && input ? `<span class="input">${esc(input)}</span>` : ""}</div>
+      <div class="result">${esc(text)} ${ids.map(id => `<button type="button" class="ref" data-id="${id}">#${id}</button>`).join("")}</div>
+    </div>`;
+  return li;
+}
+
+function pendingRow(n, label) {
+  const li = document.createElement("li");
+  li.className = "op pending";
+  li.innerHTML = `<span class="no">${opNo(n)}</span><div><div class="what">${esc(label)}</div></div>`;
+  return li;
+}
+
+async function loadSection(id) {
+  if (!state.sections.has(id)) {
+    const r = await fetch(`/api/section?id=${id}`);
+    if (r.status === 401) { showLogin(); return { id, title: "로그인이 필요합니다", text: "" }; }
+    state.sections.set(id, r.ok ? await r.json() : { id, title: "없는 절", text: "" });
+  }
+  return state.sections.get(id);
+}
+
+function sectionEl(s, cited) {
+  const el = document.createElement("article");
+  el.className = "sec" + (cited ? " cited" : " collapsed");
+  el.id = `sec-${s.id}`;
+  const parts = s.title.split(" > ");
+  const own = parts.pop();
+  el.innerHTML = `<header><span class="tab">#${s.id}</span> ${parts.length ? `<span class="parent">${esc(parts.join(" › "))}</span>` : ""}
+      <h3>${esc(own)}</h3></header><div class="body">${renderMarkdown(s.text)}</div>
+      ${cited ? "" : `<button type="button" class="toggle">펼치기</button>`}`;
+  return el;
+}
+
+async function showEvidence(cited, others) {
+  const box = $("#evidence");
+  box.innerHTML = "<h2>근거</h2>";
+  if (!cited.length && !others.length) {
+    box.insertAdjacentHTML("beforeend", `<p class="hint">이 답에는 근거로 쓴 절이 없습니다.</p>`);
+    return;
+  }
+  for (const id of cited) box.appendChild(sectionEl(await loadSection(id), true));
+  if (others.length) {
+    box.insertAdjacentHTML("beforeend", `<p class="others">읽었지만 답에 쓰지 않은 절</p>`);
+    for (const id of others) box.appendChild(sectionEl(await loadSection(id), false));
+  }
+}
+
+async function focusSection(id) {
+  let el = $(`#sec-${id}`);
+  if (!el) {
+    el = sectionEl(await loadSection(id), false);
+    $("#evidence").appendChild(el);
+  }
+  el.classList.remove("collapsed");
+  const t = $(".toggle", el); if (t) t.textContent = "접기";
+  el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  document.querySelectorAll(".ref").forEach(b => b.classList.toggle("on", b.dataset.id === String(id)));
+}
+
+function fmtTokens(u) {
+  const n = u.input + u.output + u.cache_read + u.cache_write;
+  return n >= 1000 ? (n / 1000).toFixed(1) + "천" : String(n);
+}
+
+async function ask(question) {
+  if (state.running || !question.trim()) return;
+  state.running = true;
+  $("#go").disabled = true; $("#go").textContent = "찾는 중";
+  const work = $("#work");
+  work.innerHTML = `<h2 class="question">${esc(question)}</h2><ol class="trace" id="trace"></ol><div id="result"></div>`;
+  $("#evidence").innerHTML = `<h2>근거</h2><p class="hint">찾는 중입니다.</p>`;
+  const trace = $("#trace");
+  let n = 1;
+  let pending = pendingRow(n, state.mode === "agent" ? "어디서 찾을지 정하는 중" : "비슷한 조각을 찾는 중");
+  trace.appendChild(pending);
+
+  const onEvent = async e => {
+    if (e.type === "step") {
+      pending.replaceWith(stepRow(n, e));
+      n += 1;
+      pending = pendingRow(n, state.mode === "agent" ? "결과를 보고 다음 단계를 정하는 중" : "답을 쓰는 중");
+      trace.appendChild(pending);
+    } else if (e.type === "answer") {
+      pending.className = "op final";
+      pending.innerHTML = `<span class="no">${opNo(n)}</span><div><div class="what">답</div></div>`;
+      const unknown = /기록에서 찾지 못했습니다/.test(e.answer) && e.answer.length < 40;
+      const u = e.usage;
+      $("#result").innerHTML = `<div class="answer${unknown ? " unknown" : ""}">${renderMarkdown(e.answer, { refs: true })}</div>
+        <dl class="stats">
+          <div><dt>API 호출</dt><dd>${u.calls}번</dd></div>
+          <div><dt>걸린 시간</dt><dd>${e.seconds}초</dd></div>
+          <div><dt>토큰</dt><dd>${fmtTokens(u)}</dd></div>
+          <div><dt>비용(추정)</dt><dd>$${e.cost.toFixed(3)}</dd></div>
+        </dl>`;
+      const cited = e.cited || [];
+      const others = (e.read || []).filter(id => !cited.includes(id));
+      await showEvidence(cited, others);
+    } else if (e.type === "error") {
+      pending.className = "op error";
+      $("#result").innerHTML = `<div class="error-box">${esc(e.message)}</div>`;
+      $("#evidence").innerHTML = `<h2>근거</h2>`;
+    }
+  };
+
+  try {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, mode: state.mode }),
+    });
+    if (res.status === 401) { showLogin(); return; }
+    if (!res.ok || !res.body) {
+      const msg = await res.json().then(j => j.error).catch(() => null);
+      await onEvent({ type: "error", message: msg || `서버가 ${res.status}로 답했습니다.` });
+      return;
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", finished = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k;
+      while ((k = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "answer" || ev.type === "error") finished = true;
+        await onEvent(ev);
+      }
+    }
+    if (!finished) await onEvent({ type: "error", message: "답이 오는 도중에 연결이 끊겼습니다. 다시 물어 주세요." });
+  } catch (err) {
+    await onEvent({ type: "error", message: `서버에 연결하지 못했습니다. 앱을 다시 열어 주세요. (${err.message})` });
+  } finally {
+    state.running = false;
+    $("#go").disabled = false; $("#go").textContent = "묻기";
+    refreshRemaining();
+  }
+}
+
+// ── 이벤트 ──
+$("#form").addEventListener("submit", ev => { ev.preventDefault(); ask($("#q").value); });
+document.querySelectorAll(".mode button").forEach(b => b.addEventListener("click", () => {
+  state.mode = b.dataset.mode;
+  document.querySelectorAll(".mode button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+}));
+document.addEventListener("click", ev => {
+  const ref = ev.target.closest(".ref");
+  if (ref) return focusSection(Number(ref.dataset.id));
+  const tog = ev.target.closest(".sec .toggle");
+  if (tog) {
+    const sec = tog.closest(".sec");
+    sec.classList.toggle("collapsed");
+    tog.textContent = sec.classList.contains("collapsed") ? "펼치기" : "접기";
+  }
+});
+
+// 화면이 열려 있다는 신호 (닫으면 서버가 3분 뒤 스스로 꺼짐)
+const ping = () => fetch("/api/ping", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+setInterval(ping, 30000);
+
+// ── 팀 공용 서버: 로그인과 남은 질문 ──
+function showLogin(message = "") {
+  document.body.classList.add("locked");
+  $("#work").innerHTML = `<div class="login">
+      <h2>팀 비밀번호를 넣어 주세요</h2>
+      <p>비밀번호를 받은 사람만 쓸 수 있습니다. 질문 비용이 만든 사람의 API 키에서 나가서 하루 한도가 있습니다.</p>
+      <form id="login-form"><input id="pw" type="password" autocomplete="current-password" aria-label="팀 비밀번호" placeholder="팀 비밀번호">
+      <button type="submit">들어가기</button></form>
+      <div class="msg" id="login-msg" role="alert"></div></div>`;
+  $("#evidence").innerHTML = `<h2>근거</h2>`;
+  $("#login-msg").textContent = message;
+  $("#pw").focus();
+  $("#login-form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ password: $("#pw").value }) }).catch(() => null);
+    if (r && r.ok) { location.reload(); return; }
+    const msg = r ? await r.json().then(j => j.error).catch(() => null) : null;
+    $("#login-msg").textContent = msg || "서버에 연결하지 못했습니다.";
+  });
+}
+
+function showRemaining(rem) {
+  if (!rem) return;
+  let el = $("#left");
+  if (!el) { el = document.createElement("span"); el.id = "left"; el.className = "left"; $("#scope").after(el); }
+  el.textContent = `오늘 남은 질문 ${rem.session}개`;
+}
+
+async function refreshRemaining() {
+  const info = await fetch("/api/info").then(r => r.json()).catch(() => null);
+  if (info) showRemaining(info.remaining);
+}
+
+(async () => {
+  try {
+    const info = await (await fetch("/api/info")).json();
+    $("#scope").textContent = `캡스톤 SAP PP 설정 기록 ${info.sections}개 절`;
+    if (info.auth_required && !info.logged_in) { showLogin(); return; }
+    showRemaining(info.remaining);
+    if (info.auth_required) {
+      const out = document.createElement("button");
+      out.type = "button"; out.className = "logout"; out.textContent = "나가기";
+      out.addEventListener("click", async () => {
+        await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+        location.reload();
+      });
+      ($("#left") || $("#scope")).after(out);
+      $(".empty").insertAdjacentHTML("beforeend",
+        `<p class="shared-note">팀 공용 화면입니다. 질문마다 API 비용이 들어서 하루에 물을 수 있는 수가 정해져 있습니다.</p>`);
+    }
+    const ex = $("#examples");
+    (info.examples || []).forEach(q => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = q;
+      b.addEventListener("click", () => { $("#q").value = q; ask(q); });
+      ex.appendChild(b);
+    });
+  } catch { /* 예시를 못 불러와도 질문은 할 수 있다 */ }
+  // ?q=…&mode=rag 는 질문 칸만 채운다. 돈이 드는 질문은 사용자가 '묻기'를 눌러야 나간다
+  // (외부 링크로 이 화면을 열어 몰래 질문을 보내는 일을 막기 위해).
+  const params = new URLSearchParams(location.search);
+  if (params.get("mode") === "rag") document.querySelector('[data-mode="rag"]').click();
+  if (params.get("q")) $("#q").value = params.get("q");
+  $("#q").focus();
+})();
+</script>
+</body>
+</html>

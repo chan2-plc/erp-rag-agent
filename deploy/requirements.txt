@@ -1,0 +1,3 @@
+# 팀 공용 서버(EC2, Ubuntu 24.04 · Python 3.12)에 설치하는 패키지
+anthropic==2.14.0
+scikit-learn==1.8.0

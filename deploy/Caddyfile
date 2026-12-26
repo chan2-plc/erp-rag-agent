@@ -1,0 +1,23 @@
+# Caddy: 바깥(80·443)에서 받은 요청을 HTTPS로 받아 127.0.0.1:8765의 앱에 넘긴다. 인증서는 자동(Let's Encrypt)
+{
+	servers {
+		timeouts {
+			# 머리말·본문을 아주 느리게 보내 연결을 붙잡아 두지 못하게. 답을 흘려보내는 쓰기 시간은 제한하지 않는다
+			read_header 10s
+			read_body 15s
+			idle 2m
+		}
+	}
+}
+
+__HOST__ {
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy 127.0.0.1:8765
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}
